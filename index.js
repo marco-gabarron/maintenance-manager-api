@@ -26,6 +26,7 @@ import { RefreshTokenUseCase } from './src/use-cases/refresh-token.js'
 import { TokenVerifierAdapter } from './src/adapters/token-verifier.js'
 import { GetUserByIdController } from './src/controllers/get-user-by-id.js'
 import { CreateChecklistController } from './src/controllers/create-checklist.js'
+import { UpdateChecklistController } from './src/controllers/update-checklist.js'
 // import { PasswordHasherAdapter } from './src/adapters/password-hasher.js'
 
 const app = express()
@@ -323,6 +324,14 @@ app.patch('/api/update/history/:historyId', async (request, response) => {
     response.status(statusCode).send(body)
 })
 
+//Checklist update endpoint
+app.patch('/api/update/checklist/:checklistId', async (request, response) => {
+    const updateChecklistController = new UpdateChecklistController()
+    const { statusCode, body } =
+        await updateChecklistController.execute(request)
+    response.status(statusCode).send(body)
+})
+
 //Get all areas
 app.get('/maintenance/areas', async (request, response) => {
     const results = await PostgresHelper.query(
@@ -338,7 +347,6 @@ app.get(
         const checklistSetId = parseInt(request.params.checklistSetId)
         const results = await PostgresHelper.query(
             '  SELECT A.text, A.id FROM questions_checklist as A INNER JOIN checklistset_questions as B ON A.id = B.question_id WHERE B.checklist_set_id = $1 ORDER BY A.id ASC;',
-            // 'SELECT * from checklistset_questions WHERE checklist_set_id = $1 ORDER BY question_id ASC',
             [checklistSetId],
         )
         response.send(JSON.stringify(results))
@@ -417,6 +425,37 @@ app.get('/maintenance/checklist', async (request, response) => {
         [machine_id, date],
     )
     response.send(JSON.stringify(results[0]))
+})
+
+app.get('/maintenance/checklists', async (request, response) => {
+    //SELECT * FROM machine AS A INNER JOIN area AS B ON A.area_id = B.id WHERE id = $1;
+    // SELECT A.title AS area, B.service_frequency, B.id, B.plant, B.machine_type, B.model, B.manufacturer, B.year, B.hours, B.mileage, B.serial_number FROM area AS A INNER JOIN machine AS B ON A.id = B.area_id WHERE B.status <> 'active' ORDER BY A.title, B.machine_type, B.model;
+    const results = await PostgresHelper.query(
+        'SELECT A.*, B.model as model, B.machine_type FROM checklist as A INNER JOIN machine as B on A.machine_id = B.id ORDER BY date;',
+    )
+    response.send(JSON.stringify(results))
+})
+
+app.get(
+    '/maintenance/checklist-detail/:checklistId',
+    async (request, response) => {
+        //SELECT * FROM machine AS A INNER JOIN area AS B ON A.area_id = B.id WHERE id = $1;
+        // SELECT A.title AS area, B.service_frequency, B.id, B.plant, B.machine_type, B.model, B.manufacturer, B.year, B.hours, B.mileage, B.serial_number FROM area AS A INNER JOIN machine AS B ON A.id = B.area_id WHERE B.status <> 'active' ORDER BY A.title, B.machine_type, B.model;
+        const results = await PostgresHelper.query(
+            'SELECT A.*, json_agg(B) AS questionnaire FROM checklist as A INNER JOIN questionnaire_checklist as B on A.id = B.checklist_id WHERE A.id = $1 GROUP BY A.id;',
+            [request.params.checklistId],
+        )
+        response.send(JSON.stringify(results[0]))
+    },
+)
+
+app.get('/maintenance/defects', async (request, response) => {
+    //SELECT * FROM machine AS A INNER JOIN area AS B ON A.area_id = B.id WHERE id = $1;
+    // SELECT A.title AS area, B.service_frequency, B.id, B.plant, B.machine_type, B.model, B.manufacturer, B.year, B.hours, B.mileage, B.serial_number FROM area AS A INNER JOIN machine AS B ON A.id = B.area_id WHERE B.status <> 'active' ORDER BY A.title, B.machine_type, B.model;
+    const results = await PostgresHelper.query(
+        'SELECT A.*, B.model as model, B.machine_type FROM checklist as A INNER JOIN machine as B on A.machine_id = B.id WHERE defective = true ORDER BY date;',
+    )
+    response.send(JSON.stringify(results))
 })
 
 //Get history by ID
