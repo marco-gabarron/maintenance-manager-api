@@ -9,6 +9,7 @@ export class CreateUserUseCase {
         //Generate unique ID
         const id = uuidv4()
         const areaId = parseInt(createUserParams.area_id)
+        const checklistSetId = parseInt(createUserParams.checklist_set_id)
 
         //criptograph password, useful when auth is implemented
         // const hashedPassword = await bcrypt.hash(createUserParams.password, 10)
@@ -18,6 +19,7 @@ export class CreateUserUseCase {
             ...createUserParams,
             ID: id,
             area_id: areaId,
+            checklist_set_id: checklistSetId,
             // password: hashedPassword,
         }
 
